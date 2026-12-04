@@ -41,8 +41,10 @@
 make_path="${PWD}"
 openwrt_dir="imagebuilder"
 imagebuilder_path="${make_path}/${openwrt_dir}"
-custom_files_path="${make_path}/config/imagebuilder/files"
-custom_config_file="${make_path}/config/imagebuilder/config"
+profile_path="${IMAGEBUILDER_PROFILE_DIR:-${make_path}/config/imagebuilder}"
+[[ "${profile_path}" = /* ]] || profile_path="${make_path}/${profile_path}"
+custom_files_path="${profile_path}/files"
+custom_config_file="${profile_path}/config"
 output_path="${make_path}/output"
 tmp_path="${imagebuilder_path}/tmp"
 unpack_path="${tmp_path}/unpacked_rootfs"
@@ -185,7 +187,7 @@ custom_files() {
     if [[ -d "${custom_files_path}" ]]; then
         # Copy custom files
         [[ -d "files" ]] || mkdir -p files
-        cp -rf ${custom_files_path}/* files
+        cp -a "${custom_files_path}/." files/ || error_msg "Failed to copy profile files."
 
         sync && sleep 3
         echo -e "${INFO} [ files ] directory contents: \n$(ls -lh files/ 2>/dev/null)"
@@ -303,6 +305,10 @@ echo -e "${INFO} Working directory: [ ${PWD} ]"
 echo -e "${INFO} Source: [ ${op_sourse} ], Branch: [ ${op_branch} ]"
 echo -e "${INFO} Server disk usage before build: \n$(df -hT ${make_path}) \n"
 #
+# An explicitly selected profile must exist before any downloads begin.
+if [[ -n "${IMAGEBUILDER_PROFILE_DIR:-}" && ! -r "${custom_config_file}" ]]; then
+    error_msg "Missing profile package configuration: ${custom_config_file}"
+fi
 # Perform related operations
 download_imagebuilder
 adjust_settings

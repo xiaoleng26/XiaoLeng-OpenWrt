@@ -1,0 +1,2 @@
+# T1 additions to the shared Image Builder package list.
+CONFIG_PACKAGE_firewall4=y

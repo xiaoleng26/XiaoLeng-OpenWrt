@@ -1,0 +1,50 @@
+name: 小冷 T1 测试固件
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: 安装构建依赖
+        run: |
+          curl -fsSL https://ophub.org/ubuntu2604-make-openwrt-depends -o "$RUNNER_TEMP/build-depends"
+          sudo apt-get update
+          xargs -a "$RUNNER_TEMP/build-depends" sudo apt-get install -y
+
+      - name: 创建 T1 根文件系统
+        env:
+          IMAGEBUILDER_PROFILE_DIR: config/xiaoleng-t1
+        run: config/imagebuilder/imagebuilder.sh openwrt:25.12.6
+
+      - name: 使用当前提交打包 T1 镜像
+        uses: ./
+        with:
+          openwrt_path: output/*rootfs.tar.gz
+          openwrt_board: s912-phicomm-t1
+          openwrt_kernel: 6.12.y
+          auto_kernel: 'true'
+          openwrt_ip: 192.168.88.1
+          builder_name: XiaoLeng
+
+      - name: 校验镜像并记录源码版本
+        working-directory: openwrt/out
+        run: |
+          sha256sum -- *s912-phicomm-t1*.img.gz > SHA256SUMS
+          echo "$GITHUB_SHA" > source-commit.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xiaoleng-t1-test
+          path: |
+            openwrt/out/*s912-phicomm-t1*.img.gz
+            openwrt/out/SHA256SUMS
+            openwrt/out/source-commit.txt
+          if-no-files-found: error
